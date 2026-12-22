@@ -40,22 +40,19 @@ async function builds(): Promise<string[]> {
 }
 
 describe("a schema with every kind of rule", () => {
-  test("grows every table in every world, and every rule holds", async () => {
-    for (const [world, special] of [
-      ["whale", null], ["popular_few", null], ["wide", null], ["even", null], ["awkward", null], ["awkward", "ties"],
-      ["awkward", "blanks"], ["awkward", "empty"], ["awkward", "duplicates"], ["awkward", "long_text"],
-    ] as const) {
-      const built = await buildWorld(server, { ...whale, world, special });
-      const name = `${world} ${special}`;
-      expect(built.info.notGrown, name).toEqual([]);
-      expect(built.info.shapeMatch, name).toEqual({ status: "pass", worstGap: 0 });
-      expect(built.rows, name).toMatchObject({
-        Team: world === "wide" ? 1000 : 100, User: 5000, tags: 5000, docs: 5000, "billing.invoices": 5000, prices: 5000,
-        currencies: 10, // Nothing was in it, but prices need it.
-      });
-      expect(built.rows["settings"], name).toBe(5000); // One for each user.
-      expect(await withClient(server, built.info.template, recheckRules), name).toBeGreaterThan(10);
-    }
+  test.each([
+    ["whale", null], ["popular_few", null], ["wide", null], ["even", null], ["awkward", null], ["awkward", "ties"],
+    ["awkward", "blanks"], ["awkward", "empty"], ["awkward", "duplicates"], ["awkward", "long_text"],
+  ] as const)("grows every table in %s with %s, and every rule holds", async (world, special) => {
+    const built = await buildWorld(server, { ...whale, world, special });
+    expect(built.info.notGrown).toEqual([]);
+    expect(built.info.shapeMatch).toEqual({ status: "pass", worstGap: 0 });
+    expect(built.rows).toMatchObject({
+      Team: world === "wide" ? 1000 : 100, User: 5000, tags: 5000, docs: 5000, "billing.invoices": 5000, prices: 5000,
+      currencies: 10, // Nothing was in it, but prices need it.
+      settings: 5000, // One for each user.
+    });
+    expect(await withClient(server, built.info.template, recheckRules)).toBeGreaterThan(10);
   });
 
   test("keeps links inside one customer, and closes circles", async () => {
@@ -154,6 +151,7 @@ describe("what cannot grow", () => {
     expect(why["shapes"]).toContain("no example value is known for outline (polygon)");
     expect(why["levels"]).toContain("its unique key levels_pkey");
     expect(rows).toMatchObject({ User: 5000, impossible: 0, guarded: 0 });
+    expect(info.assumptions.join()).not.toMatch(/impossible|guarded|levels/);
   });
 
   test("gets one more chance with other generators", async () => {
@@ -211,6 +209,16 @@ describe("worlds that must not be used", () => {
     const error = await buildWorld(server, { ...whale, source: "gp_src_wrong", world: "even" }).catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(WorldRejected);
     expect((error as WorldRejected).worstGap).toBeGreaterThan(0.9);
+  });
+
+  test.each([
+    ["gp_src_loose", "CREATE TABLE notes (id int PRIMARY KEY, at date)", "No table links to another one"],
+    ["gp_src_stuck", `CREATE TABLE shops (id int PRIMARY KEY CHECK (id < 5), created_at date);
+      CREATE TABLE sales (id int PRIMARY KEY, shop int NOT NULL REFERENCES shops, at date)`, /shops: .*violates check constraint .*; sales: /],
+  ])("%s, where nothing grows, does not pass as a world", async (source, sql, reason) => {
+    await createSource(server, source, sql);
+    await expect(buildWorld(server, { ...whale, source })).rejects.toThrow(reason);
+    expect(await builds()).toEqual([]);
   });
 
   test("a full disk stops the build before it starts", () => {

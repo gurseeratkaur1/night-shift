@@ -178,6 +178,7 @@ class Filler {
   async #tryToGrow(table: Table, deferred: ReadonlySet<ForeignKey>): Promise<string | undefined> {
     const plan = this.#plans.get(table.name)!;
     const attempt = async (generators: TablePlan["generators"]): Promise<string | undefined> => {
+      const assumed = this.#assumptions.length;
       await this.#client.query("BEGIN");
       try {
         const layout = planLayout(table, {
@@ -189,6 +190,7 @@ class Filler {
         return undefined;
       } catch (error) {
         await this.#client.query("ROLLBACK");
+        this.#assumptions.length = assumed; // What was assumed for these rows went with them.
         this.#states.set(table.name, { rows: table.rows, newRows: 0, grew: false });
         return error instanceof Error ? error.message : String(error);
       }

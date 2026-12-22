@@ -120,6 +120,11 @@ async function grow(
     const schema = await readSchema(client);
     const before = await rememberRows(client, schema);
     const result = await fillWorld(client, schema, plan, spec, repair);
+    if (result.links.length === 0) {
+      // Without a grown link there is no shape to compare, and such a world would pass every check.
+      const reasons = [...result.notGrown].map(([table, why]) => `${table}: ${why}`).join("; ");
+      throw new WorldRejected(`No table grew with the customers. ${reasons || "No table links to another one"}`, 1);
+    }
     await client.query("DROP SCHEMA gp_work CASCADE");
     await verifyRows(client, schema, before);
     await moveSequences(client, schema);
