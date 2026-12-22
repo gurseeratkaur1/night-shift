@@ -2,14 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { startCluster } from "./cluster.ts";
 import { assertLoopback, assertOurDatabase, quoteIdent } from "./names.ts";
-import { plansOf, readLog, type CapturedPlan } from "./plans.ts";
+import { readPlans, type CapturedPlan } from "./plans.ts";
 
 const DEFAULT_FOLDER = path.resolve(import.meta.dirname, "../../../.cache/pglab");
-const LOG_TIMEOUT_MS = 30_000;
 
 /** What the plan asks auto_explain for in the counting pass. */
 const CAPTURE_SETTINGS = {
@@ -67,8 +65,8 @@ export class Server {
   readonly settingsHash: string;
   readonly #url: URL;
   readonly #stop: () => Promise<void>;
-  /** Where each database's captured plans begin in the server log. */
-  readonly #captures = new Map<string, { file: string; offset: number }>();
+  /** Where each database's captured plans begin in the server log, and where takePlans continues. */
+  readonly #captures = new Map<string, { file: string; offset: number; next: number }>();
 
   constructor(url: URL, settingsHash: string, stop: () => Promise<void>) {
     this.#url = url;
@@ -144,7 +142,10 @@ export class Server {
     assertOurDatabase(dbName);
     const database = quoteIdent(dbName);
     await withClient(this.#url, async (client) => {
-      if (on) this.#captures.set(dbName, await logEnd(client));
+      if (on) {
+        const { file, offset } = await logEnd(client);
+        this.#captures.set(dbName, { file, offset, next: offset });
+      }
       for (const [name, value] of Object.entries(CAPTURE_SETTINGS)) {
         await client.query(
           `ALTER DATABASE ${database} ${on ? `SET auto_explain.${name} = '${value}'` : `RESET auto_explain.${name}`}`,
@@ -155,30 +156,53 @@ export class Server {
 
   /** Every plan logged for this database since captureStatements was last switched on. */
   async capturedPlans(dbName: string): Promise<CapturedPlan[]> {
-    const start = this.#captures.get(dbName);
-    if (start === undefined) throw new Error(`Statements of ${dbName} were not captured`);
-    // Statements that have finished are in the log before a marker written now.
-    const marker = `gp-marker-${randomUUID()}`;
-    await this.#admin(`DO $$ BEGIN RAISE LOG '${marker}'; END $$`);
-    const deadline = Date.now() + LOG_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      const entries = await readLog(start.file, start.offset);
-      const end = entries.findIndex((entry) => entry.message === marker);
-      if (end !== -1) return plansOf(dbName, entries.slice(0, end));
-      await sleep(20);
-    }
-    throw new Error(`The server log ${start.file} did not receive our marker in ${LOG_TIMEOUT_MS} ms`);
+    const { file, offset } = this.#capture(dbName);
+    const plans: CapturedPlan[] = [];
+    await readPlans({ file, offset }, dbName, await this.#mark(), (plan) => plans.push(plan));
+    return plans;
   }
 
-  /** Databases that a killed build left behind. */
-  async dropLeftovers(): Promise<void> {
-    const names = await withClient(this.#url, async (client) => {
-      const { rows } = await client.query<{ datname: string }>(
-        "SELECT datname FROM pg_database WHERE starts_with(datname, 'gp_build_')",
-      );
-      return rows.map((row) => row.datname);
+  /** Visits every plan logged since the last call, or since captureStatements was last switched on. */
+  async takePlans(dbName: string, visit: (plan: CapturedPlan) => void): Promise<void> {
+    const capture = this.#capture(dbName);
+    capture.next = await readPlans({ file: capture.file, offset: capture.next }, dbName, await this.#mark(), visit);
+  }
+
+  #capture(dbName: string): { file: string; offset: number; next: number } {
+    const capture = this.#captures.get(dbName);
+    if (capture === undefined) throw new Error(`Statements of ${dbName} were not captured`);
+    return capture;
+  }
+
+  /** Statements that have finished are in the log before a marker written now. */
+  async #mark(): Promise<string> {
+    const marker = `gp-marker-${randomUUID()}`;
+    await this.#admin(`DO $$ BEGIN RAISE LOG '${marker}'; END $$`);
+    return marker;
+  }
+
+  /** Empties shared_buffers, so that every timing starts from the same state. */
+  async emptyCache(): Promise<void> {
+    await withClient(this.#url, async (client) => {
+      await client.query("CREATE EXTENSION IF NOT EXISTS pg_buffercache");
+      await client.query("CHECKPOINT");
+      await client.query("SELECT pg_buffercache_evict_all()");
     });
-    for (const name of names) await this.dropDatabase(name);
+  }
+
+  /** Ends every connection to this database, also those whose statement still runs. */
+  async disconnect(dbName: string): Promise<void> {
+    assertOurDatabase(dbName);
+    await withClient(this.#url, (client) =>
+      client.query("SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE datname = $1", [dbName]));
+  }
+
+  /** Drops the databases that a killed command left behind. The default is half-finished builds. */
+  async dropLeftovers(prefix = "gp_build_"): Promise<void> {
+    assertOurDatabase(`${prefix}x`);
+    for (const { name } of await this.databases()) {
+      if (name.startsWith(prefix)) await this.dropDatabase(name);
+    }
   }
 
   /** Stops the server if startServer started it. */

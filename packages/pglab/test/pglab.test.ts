@@ -104,6 +104,42 @@ describe("a running server", () => {
     await expect(server.capturedPlans("gp_run_a")).rejects.toThrow("were not captured");
   });
 
+  test("takes the plans since the last call, also when they span many reads of the log", async () => {
+    const take = async (): Promise<string[]> => {
+      const texts: string[] = [];
+      await server.takePlans("gp_run_b", ({ explain }) => texts.push(String(explain["Query Text"]).slice(0, 8)));
+      return texts;
+    };
+    await server.copyTemplate("gp_tpl_a", "gp_run_b");
+    await expect(server.takePlans("gp_run_b", () => undefined)).rejects.toThrow("were not captured");
+    await server.captureStatements("gp_run_b", true);
+    const long = "é".repeat(300_000);
+    for (const n of [1, 2, 3]) await query(server, "gp_run_b", `SELECT ${n} WHERE '${long}' <> ''`);
+    expect(await take()).toEqual(["SELECT 1", "SELECT 2", "SELECT 3"]);
+    expect(await take()).toEqual([]);
+    await query(server, "gp_run_b", "SELECT 4");
+    expect(await take()).toEqual(["SELECT 4"]);
+    expect(await server.capturedPlans("gp_run_b")).toHaveLength(4);
+    await server.dropLeftovers("gp_run_");
+    expect(await databases(server, "gp_tpl_a")).toEqual(["gp_tpl_a"]);
+    await expect(server.dropLeftovers("")).rejects.toThrow("Refusing database");
+  });
+
+  test("empties the cache and ends connections", async () => {
+    await query(server, "gp_tpl_a", "SELECT count(*) FROM t");
+    const cached = `SELECT heap_blks_hit::int AS hit, heap_blks_read::int AS read FROM pg_statio_user_tables WHERE relname = 't'`;
+    const [before] = await query<{ read: number }>(server, "gp_tpl_a", cached);
+    await server.emptyCache();
+    await query(server, "gp_tpl_a", "SELECT count(*) FROM t");
+    const [after] = await query<{ read: number }>(server, "gp_tpl_a", cached);
+    expect(after!.read).toBeGreaterThan(before!.read);
+
+    const client = await server.connect("gp_tpl_a");
+    const stuck = expect(client.query("SELECT pg_sleep(60)")).rejects.toThrow();
+    await server.disconnect("gp_tpl_a");
+    await stuck;
+  });
+
   test("renames, describes and lists our databases", async () => {
     const comment = `it's {"a": "\\"}`;
     await server.createDatabase("gp_build_b");
