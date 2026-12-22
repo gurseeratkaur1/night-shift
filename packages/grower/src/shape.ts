@@ -171,7 +171,9 @@ export function placeCounts(counts: number[], placement: Placement): number[] {
   const fixed = new Set([...popular, ...unlucky, test]);
   const others = counts.map((_, index) => index + 1).filter((parent) => !fixed.has(parent));
 
-  const order = shuffle(others, randomFrom(placement.seed, "place", placement.link));
+  // In the empty variant the same few parents have everything. Otherwise links between their children would be blank.
+  const link = special === "empty" ? "" : placement.link;
+  const order = shuffle(others, randomFrom(placement.seed, "place", link));
   // The most popular one is never a test record, if there is another.
   order.splice(Math.min(1, order.length), 0, ...popular);
   order.push(...unlucky);

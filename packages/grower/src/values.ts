@@ -122,7 +122,7 @@ function ownValue(context: ValueContext, column: Column): string | undefined {
   if (column.name === plan.createdColumn) return "r.at";
   if (TIME_TYPES.has(column.base)) return timeValue(context, column);
 
-  const checked = table.checks.some((check) => check.columns.includes(column.name));
+  const checked = column.restricted || table.checks.some((check) => check.columns.includes(column.name));
   let value = sourceValue(context, column);
   const different = context.different.get(column.name) ?? 0;
   if (
@@ -160,7 +160,7 @@ function sourceValue(context: ValueContext, column: Column): string {
     const between = `d.${name} + (d2.${name} - d.${name})::float8 * ${rnd(context, "between", column.name)}`;
     return `coalesce(${WHOLE.has(column.base) ? `round((${between})::numeric)` : between}, ${value})`;
   }
-  if (TEXT.has(column.base) && special === "long_text" && checks.length === 0) {
+  if (TEXT.has(column.base) && special === "long_text" && checks.length === 0 && !column.restricted) {
     const length = column.maxLength ?? (table.indexed.includes(column.name) ? LONG_IN_INDEX : LONG);
     return `CASE WHEN r.g % 5 = 0 AND position('@' in ${value}) = 0
       THEN left(${value} || repeat(' ' || md5(r.g::text), ${Math.ceil(length / 33)}), ${length}) ELSE ${value} END`;

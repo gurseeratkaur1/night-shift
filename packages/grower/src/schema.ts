@@ -12,6 +12,8 @@ export interface Column {
   generated: boolean;
   /** The values of an enum. */
   labels: string[] | null;
+  /** Its type is a domain with a rule of its own. */
+  restricted: boolean;
 }
 
 export interface ForeignKey {
@@ -67,6 +69,7 @@ const COLUMNS = `
          a.attnotnull OR t.typnotnull AS "notNull",
          CASE WHEN a.attgenerated = '' THEN pg_get_expr(d.adbin, d.adrelid) END AS "default",
          a.attgenerated <> '' AS generated,
+         EXISTS (SELECT FROM pg_constraint k WHERE k.contypid = t.oid AND k.contype = 'c') AS restricted,
          (SELECT array_agg(e.enumlabel::text ORDER BY e.enumsortorder) FROM pg_enum e WHERE e.enumtypid = b.oid) AS labels
   FROM pg_attribute a
   JOIN pg_type t ON t.oid = a.atttypid
@@ -127,7 +130,10 @@ export async function readSchema(client: Client): Promise<Schema> {
 
   const schema: Schema = new Map();
   for (const { id, schema: namespace, name, partitioned } of tables) {
-    const own = (columns.get(id) ?? []).map(({ id: _id, number: _number, ...column }): Column => column);
+    const own = (columns.get(id) ?? []).map((column): Column => ({
+      name: column.name, type: column.type, base: column.base, maxLength: column.maxLength, notNull: column.notNull,
+      default: column.default, generated: column.generated, labels: column.labels, restricted: column.restricted,
+    }));
     const keys = (indexes.get(id) ?? []).map((index) => ({
       ...index,
       columns: [...new Set([

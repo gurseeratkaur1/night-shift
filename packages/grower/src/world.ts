@@ -71,7 +71,8 @@ export async function buildWorld(server: Server, request: WorldRequest, options:
   const { source, ...spec } = request;
   const log = options.log ?? (() => undefined);
   const original = await inspect(server, source);
-  const plan = options.plan ?? rulesPlan(original.schema);
+  // Parsing puts the keys in one order, so that equal plans have equal hashes.
+  const plan = GrowthPlan.parse(options.plan ?? rulesPlan(original.schema));
   const hash = createHash("sha256").update(JSON.stringify([
     GROWER_VERSION, original.hash, plan, spec.world, spec.size, spec.special, spec.seed, spec.testCustomer ?? null,
     spec.special === "ties" ? spec.maxLimit : null, spec.world === "profile" ? spec.profile ?? null : null,
