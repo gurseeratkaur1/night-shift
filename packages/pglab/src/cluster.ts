@@ -60,13 +60,14 @@ export async function startCluster(folder: string): Promise<Cluster> {
   await mkdir(folder, { recursive: true });
   const dataDir = path.join(folder, "data");
   const password = await initialise(binaries, folder, dataDir);
-  await stopLeftover(binaries, dataDir, password);
   const logDir = path.join(folder, "log");
   await removeOldLogs(logDir);
 
   // Postgres can refuse to start for a moment while the processes of a killed server disappear.
   const deadline = Date.now() + START_TIMEOUT_MS;
   for (;;) {
+    // Inside the loop, because a leftover server that is still starting up refuses connections.
+    await stopLeftover(binaries, dataDir, password);
     const port = await freePort();
     const startLog = path.join(folder, "start.log");
     const child = spawnPostgres(binaries, { dataDir, logDir, startLog, port });
