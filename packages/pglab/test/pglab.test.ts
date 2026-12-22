@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { makeExecutable } from "../src/cluster.ts";
 import { quoteIdent, startServer, type Server } from "../src/index.ts";
 
 const TIMEOUT = 120_000;
@@ -51,6 +52,18 @@ async function databases(server: Server, via: string): Promise<string[]> {
 
 test("quoteIdent quotes quotes", () => {
   expect(quoteIdent('a"b')).toBe('"a""b"');
+});
+
+test("makes a program executable, and leaves one that is alone", async () => {
+  const file = path.join(root, "program");
+  await writeFile(file, "");
+  await chmod(file, 0o644);
+  await makeExecutable(file);
+  // Windows has no such permission, and only keeps the one to write.
+  if (process.platform !== "win32") expect((await stat(file)).mode & 0o777).toBe(0o755);
+  const { ctimeMs } = await stat(file);
+  await makeExecutable(file);
+  if (process.platform !== "win32") expect((await stat(file)).ctimeMs).toBe(ctimeMs);
 });
 
 describe("a running server", () => {

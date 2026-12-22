@@ -1,7 +1,7 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
-import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -87,11 +87,22 @@ export async function startCluster(folder: string): Promise<Cluster> {
 async function loadBinaries(): Promise<Binaries> {
   const system = process.platform === "win32" ? "windows" : process.platform;
   const name = `@embedded-postgres/${system}-${process.arch}`;
+  let binaries: Binaries;
   try {
-    return await import(name) as Binaries;
+    binaries = await import(name) as Binaries;
   } catch (error) {
     throw new Error(`No Postgres for this machine: ${name} is not installed`, { cause: error });
   }
+  if (process.platform !== "win32") {
+    for (const file of [binaries.initdb, binaries.pg_ctl, binaries.postgres]) await makeExecutable(file);
+  }
+  return binaries;
+}
+
+/** The macOS and Linux packages can arrive without the permission to run their programs. */
+export async function makeExecutable(file: string): Promise<void> {
+  const { mode } = await stat(file);
+  if ((mode & 0o555) !== 0o555) await chmod(file, mode | 0o555);
 }
 
 /** Creates the data folder unless it exists, and returns the password of its user. */
