@@ -1,0 +1,28 @@
+diff --git a/src/products.js b/src/products.js
+--- a/src/products.js
++++ b/src/products.js
+@@ -12,14 +12,14 @@ export async function createProduct({ body }) {
+ 
+ /** The ten products with the most units sold. */
+ export async function busiest() {
+-  const products = await pool.query("SELECT id, sku, name FROM products");
+-  const items = await pool.query("SELECT product_id, quantity FROM order_items");
+-  const units = new Map(products.rows.map((product) => [product.id, 0]));
+-  for (const item of items.rows) {
+-    units.set(item.product_id, units.get(item.product_id) + item.quantity);
+-  }
+-  const ranked = products.rows
+-    .map((product) => ({ ...product, units: units.get(product.id) }))
+-    .sort((a, b) => b.units - a.units || a.id - b.id);
+-  return ok(ranked.slice(0, 10));
++  const { rows } = await pool.query(
++    `SELECT p.id, p.sku, p.name, coalesce(sold.units, 0) AS units
++     FROM products p
++     LEFT JOIN (
++       SELECT product_id, sum(quantity) AS units FROM order_items GROUP BY product_id
++     ) sold ON sold.product_id = p.id
++     ORDER BY coalesce(sold.units, 0) DESC, p.id
++     LIMIT 10`,
++  );
++  return ok(rows);
+ }

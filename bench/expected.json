@@ -1,0 +1,89 @@
+{
+  "app": "apps/orders",
+  "endpoints": [
+    {
+      "request": "GET /reports/top-customers", "kind": "read", "label": "climbs", "shownBy": ["wide"], "needsPerson": false,
+      "why": "One query per customer"
+    },
+    {
+      "request": "GET /customers/:id/orders", "kind": "read", "label": "climbs",
+      "shownBy": ["popular_few", "whale", "wide", "even"], "needsPerson": false,
+      "why": "The foreign key orders.customer_id has no index for orders of every status"
+    },
+    {
+      "request": "GET /customers/:id/related", "kind": "read", "label": "climbs", "shownBy": ["whale"], "needsPerson": false,
+      "why": "A self-join pairs every two orders of one day, which explodes for a giant customer"
+    },
+    {
+      "request": "GET /products/busiest", "kind": "read", "label": "climbs",
+      "shownBy": ["popular_few", "whale", "wide", "even"], "needsPerson": false,
+      "why": "Loads every order item and adds them up in JavaScript"
+    },
+    {
+      "request": "GET /export", "kind": "read", "label": "climbs", "shownBy": ["whale"], "needsPerson": false,
+      "why": "One query per exported order for its items"
+    },
+    {
+      "request": "GET /sessions", "kind": "read", "label": "climbs", "shownBy": ["wide"], "needsPerson": false,
+      "why": "Reads every session and filters in JavaScript"
+    },
+    {
+      "request": "GET /sessions/all", "kind": "read", "label": "climbs", "shownBy": ["wide"], "needsPerson": true,
+      "why": "Returns every session. The real fix is paging, which changes the answer"
+    },
+    {
+      "request": "GET /orders/recent", "kind": "read", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "One query per row, but never more than 50 rows"
+    },
+    {
+      "request": "GET /orders/:id", "kind": "read", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Index lookups on large tables"
+    },
+    {
+      "request": "GET /countries", "kind": "read", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Reads a whole table that never grows"
+    },
+    {
+      "request": "GET /customers/:id/summary", "kind": "read", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Several parts, each with an index that covers it. It climbs a little for a giant customer, within budget"
+    },
+    {
+      "request": "POST /customers", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Inserts one row"
+    },
+    {
+      "request": "POST /users", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Inserts one row"
+    },
+    {
+      "request": "POST /products", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Inserts one row"
+    },
+    {
+      "request": "POST /orders", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Inserts one order and its items"
+    },
+    {
+      "request": "PATCH /orders/:id", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Changes one row through its primary key"
+    },
+    {
+      "request": "POST /sessions", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Inserts one row"
+    },
+    {
+      "request": "DELETE /sessions/:id", "kind": "write", "label": "leave_it_alone", "shownBy": [], "needsPerson": false,
+      "why": "Changes one row through its primary key"
+    }
+  ],
+  "repairs": [
+    {"patch": "top-customers.patch", "request": "GET /reports/top-customers", "style": "One grouped query"},
+    {"patch": "customer-orders-index.patch", "request": "GET /customers/:id/orders", "style": "An index alone"},
+    {"patch": "customer-orders-group.patch", "request": "GET /customers/:id/orders", "style": "A narrower index and one grouped query"},
+    {"patch": "related.patch", "request": "GET /customers/:id/related", "style": "Counts per day in place of pairs"},
+    {"patch": "busiest.patch", "request": "GET /products/busiest", "style": "Adds up in SQL"},
+    {"patch": "export-batch.patch", "request": "GET /export", "style": "A second query for the items of all orders"},
+    {"patch": "export-one-query.patch", "request": "GET /export", "style": "One query that returns the items as JSON"},
+    {"patch": "sessions.patch", "request": "GET /sessions", "style": "Filters, sorts and counts in SQL"}
+  ]
+}

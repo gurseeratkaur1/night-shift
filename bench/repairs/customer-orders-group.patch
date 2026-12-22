@@ -1,0 +1,27 @@
+diff --git a/migrations/003_orders_customer.sql b/migrations/003_orders_customer.sql
+new file mode 100644
+--- /dev/null
++++ b/migrations/003_orders_customer.sql
+@@ -0,0 +1 @@
++CREATE INDEX orders_customer_idx ON orders (customer_id);
+diff --git a/src/customers.js b/src/customers.js
+--- a/src/customers.js
++++ b/src/customers.js
+@@ -39,10 +39,14 @@ export async function listOrders({ params }) {
+     [id],
+   );
+   const statuses = await pool.query(
+-    `SELECT s.status,
+-            (SELECT count(*) FROM orders o WHERE o.customer_id = $1 AND o.status = s.status) AS orders,
+-            (SELECT max(o.created_at) FROM orders o WHERE o.customer_id = $1 AND o.status = s.status) AS "lastAt"
++    `SELECT s.status, coalesce(mine.orders, 0) AS orders, mine.last_at AS "lastAt"
+      FROM unnest(enum_range(NULL::order_status)) AS s (status)
++     LEFT JOIN (
++       SELECT status, count(*) AS orders, max(created_at) AS last_at
++       FROM orders
++       WHERE customer_id = $1
++       GROUP BY status
++     ) mine ON mine.status = s.status
+      ORDER BY s.status`,
+     [id],
+   );

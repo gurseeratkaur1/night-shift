@@ -1,0 +1,41 @@
+diff --git a/src/customers.js b/src/customers.js
+--- a/src/customers.js
++++ b/src/customers.js
+@@ -53,17 +53,26 @@ export async function listOrders({ params }) {
+ export async function relatedUsers({ params }) {
+   const id = idFrom(params.id, "id");
+   const { rows } = await pool.query(
+-    `SELECT u.id, u.name, count(*) AS "sharedOrders"
+-     FROM orders mine
+-     JOIN orders other
+-       ON other.customer_id = mine.customer_id
+-      AND other.created_at::date = mine.created_at::date
+-      AND other.id <> mine.id
+-     JOIN users u ON u.id = other.placed_by
+-     WHERE mine.customer_id = $1
+-     GROUP BY u.id, u.name
+-     ORDER BY count(*) DESC, u.id
+-     LIMIT 10`,
++    `WITH placed AS (
++       SELECT placed_by, created_at::date AS day, count(*) AS orders
++       FROM orders
++       WHERE customer_id = $1
++       GROUP BY placed_by, created_at::date
++     ), days AS (
++       SELECT day, sum(orders) AS orders FROM placed GROUP BY day
++     ), ranked AS (
++       SELECT placed.placed_by, sum(placed.orders * (days.orders - 1))::bigint AS shared
++       FROM placed
++       JOIN days ON days.day = placed.day
++       WHERE days.orders > 1 AND placed.placed_by IS NOT NULL
++       GROUP BY placed.placed_by
++       ORDER BY shared DESC, placed.placed_by
++       LIMIT 10
++     )
++     SELECT u.id, u.name, ranked.shared AS "sharedOrders"
++     FROM ranked
++     JOIN users u ON u.id = ranked.placed_by
++     ORDER BY ranked.shared DESC, u.id`,
+     [id],
+   );
+   return ok(rows);
