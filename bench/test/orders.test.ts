@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -141,6 +141,16 @@ describe.each(expected.repairs)("the repair $patch", ({ patch }) => {
   let repaired: Checkout;
   beforeAll(async () => {
     repaired = await Checkout.create(path.join(root, patch), patch);
+  });
+
+  test("changes every file that it names", async () => {
+    const text = await readFile(path.join(BENCH, "repairs", patch), "utf8");
+    const files = [...text.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((match) => match[1]!);
+    expect(files).not.toEqual([]);
+    for (const file of files) {
+      const before = await readFile(path.join(original.folder, file), "utf8").catch(() => undefined);
+      expect(await readFile(path.join(repaired.folder, file), "utf8"), file).not.toBe(before);
+    }
   });
 
   test("passes the app's own tests", async () => {

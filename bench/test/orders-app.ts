@@ -44,7 +44,9 @@ export class Checkout {
   static async create(folder: string, patch?: string): Promise<Checkout> {
     await cp(APP, folder, { recursive: true, filter: (file) => path.basename(file) !== "node_modules" });
     if (patch !== undefined) {
-      await promisify(execFile)("git", ["apply", path.join(BENCH, "repairs", patch)], { cwd: folder });
+      // Inside another repository, git apply would skip every file and still report success.
+      const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(folder) };
+      await promisify(execFile)("git", ["apply", path.join(BENCH, "repairs", patch)], { cwd: folder, env });
     }
     const config = TargetConfig.parse(JSON.parse(await readFile(path.join(folder, "gp.target.json"), "utf8")));
     const checkout = new Checkout(folder, config);

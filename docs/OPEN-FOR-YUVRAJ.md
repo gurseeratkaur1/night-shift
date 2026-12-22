@@ -21,5 +21,11 @@ From the evidence half (T1 to T7). Each line says what we built, so nothing wait
 | C-2 | `sameAnswer: false` stands for both `answer_changed` and `stale_answer`, so `deriveStatus()` cannot tell them apart from the numbers | On a `stale_answer` check it means `stale_answer`, unless the reported reason is `answer_changed`. On every other check it means `answer_changed` |
 | C-3 | A `failed` check may have no measurement, for example when the repaired app crashes | `deriveStatus()` keeps the reported status. It refuses `passed` without the numbers |
 
+## To compare when we combine
+
+| # | Point | What we do for now |
+|---|---|---|
+| S-1 | Our bench app and your sample app share four endpoint names. Ours needs `/export?customerId=<id>` and returns that customer's newest 2,000 orders | Our tools read calls from the request pack, so another form of `/export` should work. Please tell us how yours is called |
+
 Our `packages/contracts` is a working copy. Yours replaces it when we combine (plan, Task 9). Please compare C-2 and C-3
 with your `deriveStatus()`, because both sides must get the same status.
