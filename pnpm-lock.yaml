@@ -271,6 +271,36 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/skeptic:
+    dependencies:
+      '@gp/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@gp/grower':
+        specifier: workspace:*
+        version: link:../grower
+      '@gp/harvester':
+        specifier: workspace:*
+        version: link:../harvester
+      '@gp/pglab':
+        specifier: workspace:*
+        version: link:../pglab
+      '@gp/timekeeper':
+        specifier: workspace:*
+        version: link:../timekeeper
+
+  packages/timekeeper:
+    dependencies:
+      '@gp/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@gp/harvester':
+        specifier: workspace:*
+        version: link:../harvester
+      '@gp/pglab':
+        specifier: workspace:*
+        version: link:../pglab
+
 packages:
 
   '@babel/helper-string-parser@7.29.20':

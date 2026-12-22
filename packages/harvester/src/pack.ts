@@ -1,12 +1,17 @@
 import { RequestInfo } from "@gp/contracts";
 import { z } from "zod";
 
+/**
+ * `{{unique}}` in the path or the body stands for a value that no other replay uses. A recorded write needs it where the
+ * database allows a value only once, because the recorded value is already there.
+ */
 const HttpCall = z.strictObject({
   method: z.string().regex(/^[A-Z]+$/),
   path: z.string().startsWith("/"),
   headers: z.record(z.string(), z.string()),
   body: z.json(),
 });
+export type HttpCall = z.infer<typeof HttpCall>;
 
 /** How to log in again. Tokens expire, so the token itself is never stored. */
 export const Login = z.strictObject({
@@ -29,7 +34,7 @@ export const RecordedRequest = RequestInfo.extend({
   call: HttpCall,
   login: z.string().nullable(),
   status: z.int().min(100).max(599),
-  response: z.json(),
+  response: z.json(), // null in a pack written by hand
   sql: z.array(z.string()),
 });
 export type RecordedRequest = z.infer<typeof RecordedRequest>;

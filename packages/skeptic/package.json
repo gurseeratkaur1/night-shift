@@ -1,0 +1,17 @@
+{
+  "name": "@gp/skeptic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "bin": {
+    "gp-skeptic": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@gp/contracts": "workspace:*",
+    "@gp/grower": "workspace:*",
+    "@gp/harvester": "workspace:*",
+    "@gp/pglab": "workspace:*",
+    "@gp/timekeeper": "workspace:*"
+  }
+}
