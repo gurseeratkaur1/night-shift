@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "producer": {"name": "gp-skeptic", "version": "0.1.0", "simulation": false},
+  "observationId": "obs_42",
+  "candidateId": "c_52aa10c3d4e5f607",
+  "baseCommit": "31aa10c3d4e5f60718293a4b5c6d7e8f90a1b2c3",
+  "headCommit": "52aa10c3d4e5f60718293a4b5c6d7e8f90a1b2c3",
+  "datasetVersion": "d_9f2c11aa",
+  "complete": false,
+  "coverage": [
+    {
+      "checkId": "whale/100/base/GET /reports/top-customers",
+      "world": "whale", "size": 100, "special": null, "request": "GET /reports/top-customers",
+      "status": "passed", "reason": null, "relevanceRule": null,
+      "base": {"measurementId": "m_01", "ms": 136000, "rowsHandled": 18000000, "queries": 20001, "pagesTouched": 280, "tempFiles": 0, "fingerprint": "sha256:aa"},
+      "head": {"measurementId": "m_02", "ms": 5, "rowsHandled": 71360, "queries": 1, "pagesTouched": 412, "tempFiles": 0, "fingerprint": "sha256:aa"},
+      "sameAnswer": true, "writeRatio": null, "suite": null, "evidence": null
+    },
+    {
+      "checkId": "awkward/1/ties/GET /reports/top-customers",
+      "world": "awkward", "size": 1, "special": "ties", "request": "GET /reports/top-customers",
+      "status": "not_run", "reason": "out_of_time", "relevanceRule": null,
+      "base": null, "head": null, "sameAnswer": null, "writeRatio": null, "suite": null, "evidence": null
+    }
+  ],
+  "suggestedVerdict": "not_assessed"
+}
