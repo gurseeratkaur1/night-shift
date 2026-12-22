@@ -6,6 +6,12 @@ export default tseslint.config(
   { ignores: ["**/node_modules/", "coverage/", ".cache/", "runs/", ".night/"] },
   js.configs.recommended,
   {
+    files: ["bench/apps/**/*.js"],
+    languageOptions: {
+      globals: { Buffer: "readonly", URL: "readonly", console: "readonly", fetch: "readonly", process: "readonly" },
+    },
+  },
+  {
     files: ["**/*.ts"],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {

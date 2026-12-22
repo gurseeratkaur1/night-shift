@@ -1,0 +1,2 @@
+# The repair patches must apply on Windows too, where Git may check files out with CRLF.
+* text=auto eol=lf
