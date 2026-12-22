@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+
+# The macOS and Linux Postgres packages restore their symlinks in an install script.
+# pnpm blocks install scripts unless they are approved here.
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true

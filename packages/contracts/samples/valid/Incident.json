@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "incidentId": "i_07",
+  "trigger": "plant",
+  "unsound": false,
+  "sourceCandidateId": "c_q7",
+  "missing": [{"world": "awkward", "size": 1, "special": "ties"}],
+  "added": {"world": "awkward", "size": 1, "special": "ties"},
+  "held": ["c_r1", "c_r3"],
+  "kept": [{"candidateId": "c_r2", "why": "awkward/1/ties passed on every request"}],
+  "outcomes": {"c_r1": "restored", "c_r3": "faulty"}
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "candidateId": "c_52aa10c3d4e5f607",
+  "headCommit": "52aa10c3d4e5f60718293a4b5c6d7e8f90a1b2c3",
+  "verdict": "bent",
+  "reason": "all_required_passed",
+  "policyVersion": 1,
+  "coverageRefs": ["obs_38", "obs_39"],
+  "inspector": "accept",
+  "claims": ["structural", "conditional"],
+  "lockedAt": "2026-12-22T21:20:11Z",
+  "digest": "sha256:0f"
+}
