@@ -20,6 +20,14 @@ const CAPTURE_SETTINGS = {
   log_min_duration: "0",
 };
 
+export type Client = pg.Client;
+
+export interface DatabaseInfo {
+  name: string;
+  bytes: number;
+  comment: string | null;
+}
+
 export interface StartOptions {
   /** Holds the data folder, the password and the logs. One running server per folder. */
   folder?: string;
@@ -98,6 +106,37 @@ export class Server {
     assertOurDatabase(name);
     this.#captures.delete(name);
     await this.#admin(`DROP DATABASE IF EXISTS ${quoteIdent(name)} WITH (FORCE)`);
+  }
+
+  async renameDatabase(from: string, to: string): Promise<void> {
+    assertOurDatabase(from);
+    assertOurDatabase(to);
+    await this.#admin(`ALTER DATABASE ${quoteIdent(from)} RENAME TO ${quoteIdent(to)}`);
+  }
+
+  /** A comment stays with its database when it is renamed, and is not copied with a template. */
+  async commentDatabase(name: string, comment: string): Promise<void> {
+    assertOurDatabase(name);
+    await this.#admin(`COMMENT ON DATABASE ${quoteIdent(name)} IS ${pg.escapeLiteral(comment)}`);
+  }
+
+  /** All of our databases on this server. */
+  async databases(): Promise<DatabaseInfo[]> {
+    return withClient(this.#url, async (client) => {
+      const { rows } = await client.query<DatabaseInfo>(`
+        SELECT datname AS name, pg_database_size(oid)::float8 AS bytes,
+               shobj_description(oid, 'pg_database') AS comment
+        FROM pg_database WHERE starts_with(datname, 'gp_') ORDER BY datname`);
+      return rows;
+    });
+  }
+
+  /** Where the server keeps its files. It is always on this machine. */
+  async dataDirectory(): Promise<string> {
+    return withClient(this.#url, async (client) => {
+      const { rows } = await client.query<{ data_directory: string }>("SHOW data_directory");
+      return rows[0]!.data_directory;
+    });
   }
 
   /** Applies to connections opened afterwards, so restart the app after switching. */

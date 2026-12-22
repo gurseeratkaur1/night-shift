@@ -91,6 +91,20 @@ describe("a running server", () => {
     await expect(server.capturedPlans("gp_run_a")).rejects.toThrow("were not captured");
   });
 
+  test("renames, describes and lists our databases", async () => {
+    const comment = `it's {"a": "\\"}`;
+    await server.createDatabase("gp_build_b");
+    await server.commentDatabase("gp_build_b", comment);
+    await server.renameDatabase("gp_build_b", "gp_tpl_b");
+    const [a, b, ...others] = await server.databases();
+    expect(a).toMatchObject({ name: "gp_tpl_a", comment: null });
+    expect(b).toMatchObject({ name: "gp_tpl_b", comment });
+    expect(b!.bytes).toBeGreaterThan(1_000_000);
+    expect(others).toEqual([]);
+    await server.dropDatabase("gp_tpl_b");
+    expect(path.resolve(await server.dataDirectory())).toBe(path.join(folder, "data"));
+  });
+
   test("uses the settings from the plan", async () => {
     const rows = await query<{ name: string; setting: string }>(server, "gp_tpl_a", `
       SELECT name, setting FROM pg_settings WHERE name IN
@@ -112,6 +126,9 @@ describe("a running server", () => {
       await expect(server.connect(name)).rejects.toThrow("Refusing database");
       await expect(server.copyTemplate("gp_tpl_a", name)).rejects.toThrow("Refusing database");
       await expect(server.captureStatements(name, true)).rejects.toThrow("Refusing database");
+      await expect(server.renameDatabase("gp_tpl_a", name)).rejects.toThrow("Refusing database");
+      await expect(server.renameDatabase(name, "gp_tpl_c")).rejects.toThrow("Refusing database");
+      await expect(server.commentDatabase(name, "x")).rejects.toThrow("Refusing database");
     },
   );
 
