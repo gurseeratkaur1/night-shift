@@ -4,13 +4,78 @@
 |---|---|---|---|
 | 0. Foundation and contracts | done | Workspace, `packages/contracts` with samples, `packages/pglab`, internal types, `OPEN-FOR-YUVRAJ.md`. `pnpm check` and `pnpm test:coverage` pass on the laptop | Not checked: install and `pnpm check` from a clean clone on Windows. See below |
 | 1. Bench app | done | `bench/apps/orders`, eight repairs in `bench/repairs/`, `bench/expected.json`. The app's tests pass on the original and on every repair. `pnpm check` and `pnpm test:coverage` pass on the laptop | Labels were timed on rough stand-ins for `whale` and `wide` only. Task 3 checks them properly |
-| 2. Grower | todo | | |
+| 2. Grower | done, except the three real schemas | `packages/grower` with `gp-grow`. All 22 worlds of the bench app are built: 4 shapes at 1, 10, 100 and 200, and 6 awkward variants at 1. Every shape gap is 0. `pnpm check` and `pnpm test:coverage` pass on the laptop | **No real schema was loaded (0 of 3), so gate G1 is not met.** The Gardener was never tried with a real model. See below |
 | 3. Timekeeper | todo | | |
 | 4. Skeptic | todo | | |
 | 5. Harvester | todo | | |
 | 6. Forger | todo | | |
 | 7. Realism | todo | | |
 | 8. One real app | todo | | |
+
+## Task 2
+
+**Not done: the three real schemas.** Their migrations are not on this laptop. The command that would have downloaded them
+needed an approval, and nobody was there to give it. It was not tried in another way. The plan's stop rule for gate G1
+(fewer than two real schemas) therefore applies, and as told for tonight the work goes on with the bench app.
+`packages/grower/test/schemas.ts` holds hand-written stand-ins in the same styles. They say nothing about the real ones.
+
+To finish it, a person can allow the download, or put the files into `.cache/schemas/<name>/`. These commits were current on
+22 December:
+
+| Repo | Commit | Files |
+|---|---|---|
+| `umami-software/umami` | `71b7be542490e6b7b342e4cf6873af592fbc1833` | 27 under `prisma/migrations/` |
+| `linkwarden/linkwarden` | `df7b309f7459cc996e2df457135634b36b39262a` | 108 under `packages/prisma/migrations/` |
+| `documenso/documenso` | `1af80278910157ec04783552cfeafd2ce017fbad` | 174 under `packages/prisma/migrations/` |
+
+Then read the files, load each schema into its own `gp_src_<name>` database, and run `gp-grow` for `whale` and `wide` at 10.
+
+**The bench worlds** are in our default Postgres folder, grown from `gp_src_orders` (the bench app after its own tests):
+
+```
+node packages/grower/src/cli.ts --db gp_src_orders --all --limit 2000
+```
+
+Running this again returns the finished worlds. Building took about 2.5 s each at size 1 (4 to 6 s for awkward), 5 to 6 s at
+10, 70 to 80 s at 100 and 180 to 210 s at 200. A world of size 200 has 1 million rows in each of `users`, `orders`,
+`order_items` and `sessions`, and takes about 580 MB.
+
+**For the next tasks**
+
+- `buildWorld()` returns the world and keeps it as the comment of its template, so template and description cannot disagree.
+  `testCustomer` is the key that requests should ask for: customer 1, `acme`.
+- **One customer is the giant.** The bench app's tests ask for `acme` in `/customers/:id/*`, and for `cedar` in `/export`. The
+  request pack must ask for `testCustomer` in both, or `/export` will not climb in `whale`. `--customer` picks another one.
+- `--limit` must be the largest `LIMIT` in the app's requests, 2000 here. The Grower does not read it from the pack yet.
+- Orders spread over 730 days. `related` for the whale at size 200 then has about 270 orders a day. It was not timed.
+- The `profile` world works with a shape profile file. It uses the counts per parent only, not blank rates or rows per month.
+
+**Choices made**
+
+- `awkward` is built at size 1 only, as the contracts say. The plan's "every world at 1, 10, 100 and 200" could mean more.
+- Every growing table has 5,000 rows at size 1, users included. There are 100 customers, or 1,000 in `wide`. In `awkward`,
+  tables below orders or users have 10,000, so that their counts can differ without leaving a parent empty.
+- In `popular_few`, links below the customers have a softer peak: the largest parent has at most the square root of all
+  children. Otherwise one order would hold a tenth of all items.
+- A second link of a table, such as `orders.placed_by`, picks a parent of the same customer. Its shape is not checked.
+- In the `awkward` variants other than `blanks`, empty links and texts are filled. Dates such as `revoked_at` keep their
+  blanks, because a missing date often means "not yet".
+- Where an app declares no foreign keys, columns named after another table's key are taken as links. Each world lists them.
+- `shapeMatchMaxGap` stays 0.15. Real gaps were 0, and a deliberately wrong world had more than 0.9.
+- A world in which no table grew is refused, because it has no shape to compare.
+- The Gardener's model is named in `GP_GARDENER_MODEL`. Without it, the rules make the plan. Tests use a fake model.
+
+**Packages.** `packages/grower/package.json` and `pnpm-lock.yaml` now name `@gp/contracts`, `@gp/pglab` and `@gp/realism`. The
+lockfile entries were written by hand, because this session cannot create the links. Nothing comes from outside the
+repository. After the next install, compare the lockfile. The Grower imports these packages by path, in
+`packages/grower/src/workspace.ts`, so it works either way. Until they are linked, pnpm tries to install before each script and
+waits for minutes. The checks were therefore run with `pnpm_config_verify_deps_before_run=false`, which skips only that install.
+
+**Watch:** the whole test run took 6 to 12 minutes on the laptop, depending on its load. One test that built ten worlds in a
+row hit its limit of 180 s once. It is now one test per world, with the same checks and the same limit.
+
+**Left behind:** `.cache/grow/` holds scratch scripts, copies of the bench app and a stopped, empty Postgres folder. Git ignores
+it, and a person can delete it.
 
 ## Task 1
 
