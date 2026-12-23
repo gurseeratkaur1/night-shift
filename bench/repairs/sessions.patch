@@ -1,0 +1,22 @@
+diff --git a/src/sessions.js b/src/sessions.js
+--- a/src/sessions.js
++++ b/src/sessions.js
+@@ -21,10 +21,14 @@ export async function revokeSession({ params }) {
+ 
+ /** How many sessions are open, and the 50 newest of them. */
+ export async function openSessions() {
+-  const { rows } = await pool.query(`SELECT ${SESSION_COLUMNS} FROM sessions`);
+-  const open = rows.filter((session) => session.revokedAt === null);
+-  open.sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
+-  return ok({ open: open.length, latest: open.slice(0, 50) });
++  const count = await pool.query("SELECT count(*) AS open FROM sessions WHERE revoked_at IS NULL");
++  const latest = await pool.query(
++    `SELECT ${SESSION_COLUMNS} FROM sessions
++     WHERE revoked_at IS NULL
++     ORDER BY created_at DESC, id DESC
++     LIMIT 50`,
++  );
++  return ok({ open: count.rows[0].open, latest: latest.rows });
+ }
+ 
+ export async function allSessions() {

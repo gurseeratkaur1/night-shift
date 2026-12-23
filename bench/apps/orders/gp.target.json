@@ -1,0 +1,8 @@
+{
+  "install": ["pnpm", "install", "--offline", "--frozen-lockfile"],
+  "migrate": ["node", "scripts/migrate.js"],
+  "start": ["node", "src/server.js"],
+  "test": ["node", "--test", "--test-concurrency=1", "tests/*.test.js"],
+  "env": {"databaseUrl": "DATABASE_URL", "port": "PORT", "baseUrl": "BASE_URL"},
+  "healthPath": "/health"
+}

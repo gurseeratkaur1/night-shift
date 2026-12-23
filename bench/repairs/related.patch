@@ -1,0 +1,46 @@
+diff --git a/migrations/003_orders_customer.sql b/migrations/003_orders_customer.sql
+new file mode 100644
+--- /dev/null
++++ b/migrations/003_orders_customer.sql
+@@ -0,0 +1 @@
++CREATE INDEX orders_customer_idx ON orders (customer_id, created_at) INCLUDE (placed_by);
+diff --git a/src/customers.js b/src/customers.js
+--- a/src/customers.js
++++ b/src/customers.js
+@@ -53,17 +53,25 @@ export async function listOrders({ params }) {
+ export async function relatedUsers({ params }) {
+   const id = idFrom(params.id, "id");
+   const { rows } = await pool.query(
+-    `SELECT u.id, u.name, count(*) AS "sharedOrders"
+-     FROM orders mine
+-     JOIN orders other
+-       ON other.customer_id = mine.customer_id
+-      AND other.created_at::date = mine.created_at::date
+-      AND other.id <> mine.id
+-     JOIN users u ON u.id = other.placed_by
+-     WHERE mine.customer_id = $1
+-     GROUP BY u.id, u.name
+-     ORDER BY count(*) DESC, u.id
+-     LIMIT 10`,
++    `WITH days AS (
++       SELECT created_at::date AS day, count(*) - 1 AS others
++       FROM orders
++       WHERE customer_id = $1
++       GROUP BY created_at::date
++       HAVING count(*) > 1
++     ), ranked AS (
++       SELECT o.placed_by, sum(days.others)::bigint AS shared
++       FROM orders o
++       JOIN days ON days.day = o.created_at::date
++       WHERE o.customer_id = $1 AND o.placed_by IS NOT NULL
++       GROUP BY o.placed_by
++       ORDER BY shared DESC, o.placed_by
++       LIMIT 10
++     )
++     SELECT u.id, u.name, ranked.shared AS "sharedOrders"
++     FROM ranked
++     JOIN users u ON u.id = ranked.placed_by
++     ORDER BY ranked.shared DESC, u.id`,
+     [id],
+   );
+   return ok(rows);

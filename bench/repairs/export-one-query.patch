@@ -1,0 +1,49 @@
+diff --git a/src/reports.js b/src/reports.js
+--- a/src/reports.js
++++ b/src/reports.js
+@@ -27,25 +27,26 @@ export async function topCustomers() {
+ export async function exportOrders({ query }) {
+   const customerId = idFrom(query.get("customerId"), "customerId");
+   const { rows } = await pool.query(
+-    `SELECT o.id, o.status, o.total_cents AS "totalCents", o.created_at AS "createdAt", u.name AS "placedBy"
+-     FROM orders o
+-     LEFT JOIN users u ON u.id = o.placed_by
+-     WHERE o.customer_id = $1
+-     ORDER BY o.created_at DESC, o.id DESC
+-     LIMIT ${EXPORT_LIMIT}`,
++    `WITH newest AS (
++       SELECT o.id, o.status, o.total_cents, o.created_at, u.name AS placed_by
++       FROM orders o
++       LEFT JOIN users u ON u.id = o.placed_by
++       WHERE o.customer_id = $1
++       ORDER BY o.created_at DESC, o.id DESC
++       LIMIT ${EXPORT_LIMIT}
++     )
++     SELECT n.id, n.status, n.total_cents AS "totalCents", n.created_at AS "createdAt", n.placed_by AS "placedBy",
++            coalesce(lines.items, '[]'::json) AS items
++     FROM newest n
++     LEFT JOIN LATERAL (
++       SELECT json_agg(json_build_object('sku', p.sku, 'quantity', i.quantity, 'lineTotalCents', i.line_total_cents)
++                       ORDER BY i.id) AS items
++       FROM order_items i
++       JOIN products p ON p.id = i.product_id
++       WHERE i.order_id = n.id
++     ) lines ON true
++     ORDER BY n.created_at DESC, n.id DESC`,
+     [customerId],
+   );
+-  const orders = [];
+-  for (const order of rows) {
+-    const items = await pool.query(
+-      `SELECT p.sku, i.quantity, i.line_total_cents AS "lineTotalCents"
+-       FROM order_items i
+-       JOIN products p ON p.id = i.product_id
+-       WHERE i.order_id = $1
+-       ORDER BY i.id`,
+-      [order.id],
+-    );
+-    orders.push({ ...order, items: items.rows });
+-  }
+-  return ok(orders);
++  return ok(rows);
+ }

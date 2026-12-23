@@ -1,0 +1,38 @@
+diff --git a/src/reports.js b/src/reports.js
+--- a/src/reports.js
++++ b/src/reports.js
+@@ -5,22 +5,20 @@ const EXPORT_LIMIT = 2000;
+ 
+ /** The ten customers who paid the most. */
+ export async function topCustomers() {
+-  const customers = await pool.query(
+-    `SELECT c.id, c.name, n.name AS country
++  const { rows } = await pool.query(
++    `SELECT c.id, c.name, n.name AS country, coalesce(paid.total, 0) AS "totalCents"
+      FROM customers c
+-     LEFT JOIN countries n ON n.code = c.country_code`,
++     LEFT JOIN countries n ON n.code = c.country_code
++     LEFT JOIN (
++       SELECT customer_id, sum(total_cents)::bigint AS total
++       FROM orders
++       WHERE status = 'paid'
++       GROUP BY customer_id
++     ) paid ON paid.customer_id = c.id
++     ORDER BY coalesce(paid.total, 0) DESC, c.id
++     LIMIT 10`,
+   );
+-  const report = [];
+-  for (const customer of customers.rows) {
+-    const paid = await pool.query(
+-      `SELECT coalesce(sum(total_cents), 0)::bigint AS total
+-       FROM orders WHERE customer_id = $1 AND status = 'paid'`,
+-      [customer.id],
+-    );
+-    report.push({ ...customer, totalCents: paid.rows[0].total });
+-  }
+-  report.sort((a, b) => b.totalCents - a.totalCents || a.id - b.id);
+-  return ok(report.slice(0, 10));
++  return ok(rows);
+ }
+ 
+ /** The newest orders of one customer, with their items, for a spreadsheet. */

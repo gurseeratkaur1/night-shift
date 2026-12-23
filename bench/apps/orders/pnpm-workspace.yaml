@@ -1,0 +1,5 @@
+# This app is its own project, wherever it is checked out.
+packages:
+  - .
+# Plain folders. Some Windows accounts may not create links.
+nodeLinker: hoisted

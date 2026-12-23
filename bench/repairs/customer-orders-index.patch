@@ -1,0 +1,6 @@
+diff --git a/migrations/003_orders_customer.sql b/migrations/003_orders_customer.sql
+new file mode 100644
+--- /dev/null
++++ b/migrations/003_orders_customer.sql
+@@ -0,0 +1 @@
++CREATE INDEX orders_customer_idx ON orders (customer_id, status, created_at);
